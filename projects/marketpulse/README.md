@@ -150,6 +150,10 @@ erDiagram
   COMPANIES ||--o{ TASKS : associated_with
 ```
 
+### High-Level Design (HLD)
+
+The system-level design documents the major components, responsibilities, request and event flows, data architecture, security, deployment, and scalability approach: [MarketPulse High-Level Design](./diagrams/high-level-design.md).
+
 ### UML class diagram
 
 The class-level view of the planned domain model, including attributes, role enumeration, and entity relationships, is documented here: [MarketPulse UML Class Diagram](./diagrams/class-diagram.md).
