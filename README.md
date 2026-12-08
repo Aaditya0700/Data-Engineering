@@ -47,11 +47,12 @@ Data-Engineering/
 ├── python/             # Python practice for data work
 ├── sql/                # SQL queries and database exercises
 ├── data-modeling/      # Schema and data modeling notes
-├── etl-elt/             # Data ingestion and transformation
+├── etl-elt/            # Data ingestion and transformation
 ├── orchestration/      # Workflow scheduling and orchestration
 ├── big-data/           # Distributed data processing
 ├── streaming/          # Streaming and event-driven pipelines
-└── projects/           # Hands-on end-to-end projects
+└── projects/
+    └── marketpulse/    # B2B sales and marketing intelligence platform
 ```
 
 *Folders will be added as the corresponding material is created.*
@@ -63,6 +64,16 @@ For each topic, I aim to include:
 - Runnable examples and practice exercises.
 - Setup instructions and sample data where needed.
 - Projects demonstrating how concepts work together.
+
+### Featured Project: MarketPulse
+
+MarketPulse is a proposed full-stack B2B Sales and Marketing Intelligence Platform inspired by Demandbase. Its architecture and phased implementation plan are documented here:
+
+**[MarketPulse — Architecture & Implementation Plan](projects/marketpulse/README.md)**
+
+The plan covers the MERN architecture, user roles, MongoDB collections and relationships, website activity tracking, buying-intent scoring, campaign management, analytics, tasks, real-time notifications, APIs, security, testing, and development milestones.
+
+> This is a project blueprint, not a claim that the application has already been implemented. The repository will be updated as development progresses.
 
 ## 📈 Progress Tracker
 
