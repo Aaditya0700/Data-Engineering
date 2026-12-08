@@ -150,6 +150,10 @@ erDiagram
   COMPANIES ||--o{ TASKS : associated_with
 ```
 
+### UML class diagram
+
+The class-level view of the planned domain model, including attributes, role enumeration, and entity relationships, is documented here: [MarketPulse UML Class Diagram](./diagrams/class-diagram.md).
+
 ### Relationship notes
 
 - One company can have many contacts, leads, activities, and tasks.
