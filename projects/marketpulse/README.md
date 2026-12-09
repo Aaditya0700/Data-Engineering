@@ -78,9 +78,7 @@ flowchart TB
 
 | Document | Description |
 |---|---|
-| [Architecture and Implementation Plan](./architecture.md) | Detailed system architecture, requirements, data model, API outline, security, roadmap, testing checklist, and end-to-end demo scenario |
-| [High-Level Design (HLD)](./diagrams/high-level-design.md) | Major components, responsibilities, request/event flows, deployment, and scalability |
-| [UML Class Diagram](./diagrams/class-diagram.md) | Planned domain classes, attributes, roles, and relationships |
+| [Complete Architecture](./architecture.md) | Single source of truth for system design, components, UML diagrams, data model, APIs, workflows, security, deployment, testing, and implementation roadmap |
 
 ## Planned application structure
 
