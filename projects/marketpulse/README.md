@@ -87,11 +87,8 @@ projects/marketpulse/
 ├── frontend/       # Internal React dashboard
 ├── backend/        # Express API and business modules
 ├── demo-website/   # Visitor-facing ERP demonstration site
-├── diagrams/
-│   ├── high-level-design.md
-│   └── class-diagram.md
-├── architecture.md
-└── README.md
+├── architecture.md  # Complete architecture and all diagrams
+└── README.md        # Project introduction and quick overview
 ```
 
 ## Important design notes
