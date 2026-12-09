@@ -9,7 +9,7 @@ MarketPulse helps a business organize potential customer companies, manage conta
 
 This document contains the detailed architecture, domain model, API outline, security and reliability considerations, and phased implementation roadmap for MarketPulse. It is a proposed design blueprint; the modules described here are not claimed to be implemented yet.
 
-For a concise project overview, see the [MarketPulse README](./README.md). The system-level view is also available in the [High-Level Design](./diagrams/high-level-design.md), with the [UML Class Diagram](./diagrams/class-diagram.md) documenting the planned domain model.
+For a concise project overview, see the [MarketPulse README](./README.md). This file is the single source of truth for the complete proposed architecture, including system design, components, data model, UML diagrams, workflows, deployment, security, and implementation planning.
 
 ---
 
@@ -152,13 +152,121 @@ erDiagram
   COMPANIES ||--o{ TASKS : associated_with
 ```
 
-### High-Level Design (HLD)
-
-The system-level design documents the major components, responsibilities, request and event flows, data architecture, security, deployment, and scalability approach: [MarketPulse High-Level Design](./diagrams/high-level-design.md).
-
 ### UML class diagram
 
-The class-level view of the planned domain model, including attributes, role enumeration, and entity relationships, is documented here: [MarketPulse UML Class Diagram](./diagrams/class-diagram.md).
+The following class diagram represents the planned domain model. It is a design artifact, not a claim that these classes or collections have already been implemented.
+
+```mermaid
+classDiagram
+    direction LR
+
+    class User {
+        +ObjectId _id
+        +String name
+        +String email
+        +String passwordHash
+        +Role role
+        +Boolean isActive
+    }
+    class Company {
+        +ObjectId _id
+        +String name
+        +String website
+        +String industry
+        +String location
+        +Number employeeCount
+        +String companySize
+        +Number intentScore
+        +String intentLevel
+    }
+    class Contact {
+        +ObjectId _id
+        +ObjectId companyId
+        +String firstName
+        +String lastName
+        +String email
+        +String phone
+        +String designation
+    }
+    class Lead {
+        +ObjectId _id
+        +ObjectId companyId
+        +ObjectId contactId
+        +ObjectId assignedTo
+        +String status
+        +Number estimatedValue
+        +String notes
+    }
+    class Activity {
+        +ObjectId _id
+        +String eventId
+        +ObjectId companyId
+        +String visitorId
+        +String sessionId
+        +String eventType
+        +String page
+        +Date occurredAt
+    }
+    class Campaign {
+        +ObjectId _id
+        +String name
+        +String targetIndustry
+        +String targetLocation
+        +Number minimumIntentScore
+        +Date startDate
+        +Date endDate
+        +String status
+        +ObjectId createdBy
+    }
+    class CampaignAccount {
+        +ObjectId _id
+        +ObjectId campaignId
+        +ObjectId companyId
+        +Date addedAt
+        +String engagementSummary
+    }
+    class Task {
+        +ObjectId _id
+        +String title
+        +ObjectId assignedTo
+        +ObjectId companyId
+        +ObjectId leadId
+        +Date dueDate
+        +String status
+    }
+    class Notification {
+        +ObjectId _id
+        +ObjectId userId
+        +String type
+        +String message
+        +String relatedEntity
+        +Boolean isRead
+        +Date createdAt
+    }
+    class Role {
+        <<enumeration>>
+        Admin
+        SalesManager
+        SalesRepresentative
+        MarketingManager
+    }
+
+    User --> Role : has
+    User "1" --> "0..*" Lead : assigned leads
+    User "1" --> "0..*" Task : assigned tasks
+    User "1" --> "0..*" Campaign : creates
+    User "1" --> "0..*" Notification : receives
+    Company "1" --> "0..*" Contact : has
+    Company "1" --> "0..*" Lead : generates
+    Company "1" --> "0..*" Activity : records
+    Company "1" --> "0..*" Task : associated tasks
+    Contact "0..1" --> "0..*" Lead : associated with
+    Lead "0..1" --> "0..*" Task : follow-up tasks
+    Campaign "1" --> "0..*" CampaignAccount : includes
+    Company "1" --> "0..*" CampaignAccount : targeted in
+```
+
+The attributes shown are core planned fields. Mongoose schemas may add timestamps, validation fields, metadata, and indexes as implementation proceeds.
 
 ### Relationship notes
 
@@ -529,6 +637,282 @@ Build in dependency order. Each phase should be tested before moving on.
 9. Managers review lead, campaign, and conversion analytics.
 
 **Build. Analyze. Prioritize. Convert.**
+
+
+---
+
+## 20. Component-level architecture
+
+The backend is a modular monolith: each business capability has a clear responsibility and communicates through service interfaces inside one Node.js/Express application. These are logical modules, not separately deployed microservices.
+
+### Component interaction diagram
+
+```mermaid
+flowchart TB
+    DASH[React Dashboard]
+    DEMO[Demo ERP Website]
+    subgraph API["Express API application"]
+      ROUTES[Routes]
+      MW[Authentication / RBAC / Validation]
+      CTRL[Controllers]
+      subgraph DOMAIN["Business modules"]
+        AUTH[Authentication and User Module]
+        CRM[CRM Module\nCompanies / Contacts / Leads]
+        TRACK[Activity Tracking Module]
+        SCORE[Intent Scoring Module]
+        CAMP[Campaign Module]
+        TASKS[Tasks Module]
+        NOTIFY[Notification Module]
+        ANALYTICS[Analytics Module]
+      end
+      SOCKET[Socket.IO Gateway]
+    end
+    DB[(MongoDB)]
+    DASH -->|REST requests| ROUTES
+    DEMO -->|Tracking event| ROUTES
+    ROUTES --> MW --> CTRL
+    CTRL --> AUTH
+    CTRL --> CRM
+    CTRL --> TRACK
+    CTRL --> CAMP
+    CTRL --> TASKS
+    CTRL --> NOTIFY
+    CTRL --> ANALYTICS
+    TRACK --> SCORE
+    SCORE --> NOTIFY
+    TASKS --> NOTIFY
+    NOTIFY --> SOCKET
+    AUTH <--> DB
+    CRM <--> DB
+    TRACK <--> DB
+    SCORE <--> DB
+    CAMP <--> DB
+    TASKS <--> DB
+    NOTIFY <--> DB
+    ANALYTICS --> DB
+    SOCKET -->|Authorized live events| DASH
+```
+
+### Module responsibilities and boundaries
+
+| Module | Main responsibility | Data owned or accessed |
+|---|---|---|
+| Authentication and User | Login, logout, current-user identity, user administration, role checks | Users |
+| CRM | Company, contact, lead CRUD; ownership, assignment, pipeline stages | Companies, Contacts, Leads |
+| Activity Tracking | Validate demo events, verify demo identity, deduplicate and persist events | Activities, Companies |
+| Intent Scoring | Apply event points, repeat-visit policy, score cap and intent classification | Activities, Companies |
+| Campaign | Campaign CRUD, audience criteria, target-account membership and refresh | Campaigns, CampaignAccounts, Companies |
+| Analytics | Aggregate KPIs, trends, pipeline and campaign metrics with role scoping | Read access across relevant collections |
+| Tasks | Create, assign, update and calculate overdue follow-ups | Tasks, Users, Companies, Leads |
+| Notifications | Persist alerts, mark read, select authorized recipients | Notifications, Users |
+| Socket.IO Gateway | Authenticate live connections and emit events to authorized user rooms | Uses authenticated identity; no separate persistent store |
+
+### Backend request layering
+
+```mermaid
+flowchart LR
+    CLIENT[React Client] --> ROUTE[Route]
+    ROUTE --> MIDDLEWARE[Auth / RBAC / Validation]
+    MIDDLEWARE --> CONTROLLER[Controller]
+    CONTROLLER --> SERVICE[Service]
+    SERVICE --> MODEL[Mongoose Model]
+    MODEL --> DATABASE[(MongoDB)]
+    SERVICE --> CONTROLLER
+    CONTROLLER --> RESPONSE[JSON Response]
+```
+
+- **Routes** map HTTP methods and paths to controller functions.
+- **Middleware** authenticates the caller, checks role and record scope, validates inputs, and handles cross-cutting concerns.
+- **Controllers** translate HTTP requests into service calls and format responses; they should not contain complex business rules.
+- **Services** implement business rules and coordinate related data operations.
+- **Models** define Mongoose schemas, validation, references, and indexes.
+- **Socket.IO** is an outbound real-time delivery mechanism; MongoDB remains the source of truth for notifications.
+
+### Suggested backend module structure
+
+This is a logical organization for the planned backend. It can be adapted to the implementation without changing the architecture:
+
+```text
+backend/src/
+├── config/
+├── models/
+├── routes/
+├── controllers/
+├── services/
+│   ├── authService.js
+│   ├── companyService.js
+│   ├── contactService.js
+│   ├── leadService.js
+│   ├── activityService.js
+│   ├── intentScoringService.js
+│   ├── campaignService.js
+│   ├── analyticsService.js
+│   ├── taskService.js
+│   └── notificationService.js
+├── middleware/
+├── validators/
+├── sockets/
+├── utils/
+├── app.js
+└── server.js
+```
+
+## 21. Detailed interaction sequences
+
+### Dashboard API request
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant UI as React Dashboard
+    participant API as Express API
+    participant MW as Auth / RBAC / Validation
+    participant S as Business Service
+    participant DB as MongoDB
+    User->>UI: Perform action
+    UI->>API: HTTP request with credentials
+    API->>MW: Verify identity, role, input and scope
+    MW-->>API: Authorized request
+    API->>S: Invoke service method
+    S->>DB: Read or write documents
+    DB-->>S: Query result
+    S-->>API: Business result
+    API-->>UI: JSON response and HTTP status
+    UI-->>User: Updated screen
+```
+
+### Website activity, scoring and notification
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Visitor
+    participant Site as Demo ERP Website
+    participant API as Express API
+    participant Activity as Activity Service
+    participant DB as MongoDB
+    participant Score as Intent Scoring Service
+    participant Notify as Notification Service
+    participant Socket as Socket.IO
+    participant Dash as Dashboard
+    Visitor->>Site: View product or pricing page
+    Site->>API: POST /api/activities
+    API->>Activity: Validate event and demo identity
+    Activity->>DB: Check unique eventId
+    alt Event already processed
+        DB-->>Activity: Existing event
+        Activity-->>API: Duplicate acknowledged
+        API-->>Site: Success response
+    else New event
+        Activity->>DB: Insert activity
+        Activity->>Score: Recalculate company intent
+        Score->>DB: Read eligible events and update company
+        DB-->>Score: Updated company
+        opt Account newly reaches High Intent
+            Score->>Notify: Create alert
+            Notify->>DB: Persist notification
+            Notify->>Socket: Emit to authorized user room
+            Socket-->>Dash: Real-time alert
+        end
+        Activity-->>API: Event accepted
+        API-->>Site: Success response
+    end
+```
+
+### Campaign audience selection
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Marketer
+    participant UI as Dashboard
+    participant API as Express API
+    participant Auth as Auth and RBAC
+    participant Campaign as Campaign Service
+    participant DB as MongoDB
+    Marketer->>UI: Create campaign and targeting rules
+    UI->>API: POST /api/campaigns
+    API->>Auth: Verify role and request
+    Auth-->>API: Authorized
+    API->>Campaign: Validate and create campaign
+    Campaign->>DB: Save campaign
+    Campaign->>DB: Find matching companies
+    Campaign->>DB: Upsert CampaignAccounts membership
+    DB-->>Campaign: Audience results
+    Campaign-->>API: Campaign and audience summary
+    API-->>UI: JSON response
+    UI-->>Marketer: Display target accounts
+```
+
+## 22. Deployment architecture
+
+The initial deployment keeps the dashboard, demo website, API, and database as separate logical services. The API and Socket.IO gateway can run in the same Node.js deployment.
+
+```mermaid
+flowchart TB
+    BROWSER[User Browser]
+    subgraph WEB["Web hosting"]
+      FRONTEND[MarketPulse Dashboard]
+      DEMO[Demo ERP Website]
+    end
+    subgraph APP["Application hosting"]
+      API[Node.js + Express API]
+      IO[Socket.IO Gateway]
+    end
+    DB[(MongoDB Atlas or managed MongoDB)]
+    BROWSER --> FRONTEND
+    BROWSER --> DEMO
+    FRONTEND -->|HTTPS REST and Socket.IO| API
+    DEMO -->|HTTPS tracking API| API
+    API <--> DB
+    API --- IO
+```
+
+### Environment and deployment responsibilities
+
+- The dashboard and demo website receive the API base URL through environment configuration.
+- The backend receives database connection details, authentication secrets, allowed client origins, and runtime configuration through environment variables.
+- Production secrets belong in the hosting provider's secret manager or environment settings, never in Git.
+- Development and production should use separate database credentials and environments.
+- The proposed hosting options are Vercel for client applications and Render or an equivalent platform for the API; provider selection is deferred until deployment.
+
+## 23. Observability and operational requirements
+
+The initial implementation should provide:
+
+- A health endpoint that reports API status and database connectivity.
+- Structured server logs for request failures and important business events.
+- Request correlation information for troubleshooting.
+- Logs that exclude passwords, tokens, and sensitive request payloads.
+- Monitoring for API availability, response times, and database connectivity.
+- Audit-friendly timestamps for entities and important lead-stage changes.
+
+## 24. Key architecture decisions
+
+| Decision | Reason |
+|---|---|
+| Modular monolith backend | Simple initial deployment while retaining clear module boundaries |
+| Separate dashboard and demo website | Separates internal business workflows from visitor-facing tracking |
+| MongoDB with Mongoose | Consistent with the MERN stack and planned document relationships |
+| REST for standard operations | Simple request/response contract for CRUD and reporting |
+| Socket.IO for live notifications | Immediate delivery while MongoDB retains notification history |
+| Deterministic intent scoring | Transparent, testable and explainable initial business logic |
+| CampaignAccounts junction collection | Models many-to-many campaign/company membership |
+| Controlled demo identity | Demonstrates activity tracking without claiming anonymous visitor deanonymization |
+
+## 25. Architecture review checklist
+
+- [ ] The three application boundaries and their responsibilities are clear.
+- [ ] Dashboard request layering and backend module boundaries are defined.
+- [ ] Activity ingestion, duplicate-event handling and scoring are defined.
+- [ ] Intent classification and high-intent notification flow are defined.
+- [ ] Collections, class model and relationships are documented.
+- [ ] Authentication, RBAC and record-level authorization are enforced server-side.
+- [ ] REST and Socket.IO responsibilities are separated.
+- [ ] Deployment configuration and secret handling are defined.
+- [ ] Performance improvements are prioritized based on measured need.
+
 
 ---
 
